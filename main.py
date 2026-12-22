@@ -37,6 +37,9 @@ def validate(data):
     size = png_dimensions(data)
     if size != EXPECTED_SIZE:
         raise ValueError(f"picture is {size[0]}x{size[1]}, need 1024x1024")
+    bit_depth, colour_type = data[24], data[25]
+    if bit_depth not in (1, 2, 4, 8, 16) or colour_type not in (0, 2, 3, 4, 6):
+        raise ValueError("picture IHDR names an impossible pixel format")
     if not data.rstrip().endswith(b"IEND\xaeB`\x82"):
         raise ValueError("picture does not end with a complete IEND chunk")
     return data
