@@ -1,0 +1,63 @@
+"""The night-shift cashier, in one square picture.
+
+A small orange tabby in a teal store vest sits behind the
+checkout counter at 3 a.m., one paw on the barcode scanner,
+eyelids at half mast, a single cup of instant noodles waiting
+to be scanned. Shelves of snacks and a drinks fridge glow
+behind it; the window shows the dark street outside.
+
+This program checks the picture is a complete 1024x1024 PNG
+inside the contest limits, then copies it to the output
+directory unchanged, so both grader runs write the same bytes.
+"""
+
+import os
+import struct
+from pathlib import Path
+
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+EXPECTED_SIZE = (1024, 1024)
+MAX_BYTES = 1_048_576
+
+
+def png_dimensions(data):
+    """Read width and height from a PNG's IHDR chunk."""
+    if not data.startswith(PNG_SIGNATURE):
+        raise ValueError("entry picture is not a PNG")
+    if data[12:16] != b"IHDR":
+        raise ValueError("first PNG chunk is not IHDR")
+    width, height = struct.unpack(">II", data[16:24])
+    return width, height
+
+
+def validate(data):
+    """Reject anything the gate would reject, before writing."""
+    if len(data) > MAX_BYTES:
+        raise ValueError(f"picture is {len(data)} bytes, cap is {MAX_BYTES}")
+    size = png_dimensions(data)
+    if size != EXPECTED_SIZE:
+        raise ValueError(f"picture is {size[0]}x{size[1]}, need 1024x1024")
+    if not data.rstrip().endswith(b"IEND\xaeB`\x82"):
+        raise ValueError("picture does not end with a complete IEND chunk")
+    return data
+
+
+def output_path():
+    folder = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / "entry.png"
+
+
+def main():
+    source = Path(__file__).with_name("entry.png")
+    data = validate(source.read_bytes())
+    target = output_path()
+    target.write_bytes(data)
+    if target.read_bytes() != data:
+        raise ValueError("written picture differs from the original")
+    print(f"picture saved to {target} ({len(data)} bytes, 1024x1024)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
